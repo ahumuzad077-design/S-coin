@@ -1,0 +1,55 @@
+name: Ecosystem validation
+
+on:
+  push:
+    paths:
+      - "integrations/fraudshield/**"
+      - "platform/portal/**"
+      - "compose.yaml"
+      - "client/Dockerfile.web"
+      - "client/nginx.web.conf"
+      - "exchange/Dockerfile"
+      - ".github/workflows/ecosystem-validation.yml"
+  pull_request:
+    paths:
+      - "integrations/fraudshield/**"
+      - "platform/portal/**"
+      - "compose.yaml"
+      - "client/Dockerfile.web"
+      - "client/nginx.web.conf"
+      - "exchange/Dockerfile"
+      - ".github/workflows/ecosystem-validation.yml"
+
+jobs:
+  fraudshield:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/fraudshield
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: integrations/fraudshield/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run FraudShield tests
+        run: python -m pytest -q
+      - name: Compile Python modules
+        run: python -m compileall -q app tests fraudshield_sdk
+
+  portal-and-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate portal Python
+        run: python -m py_compile platform/portal/server.py
+      - name: Validate Compose YAML
+        run: |
+          python -m pip install --quiet pyyaml
+          python -c "import yaml; data=yaml.safe_load(open('compose.yaml', encoding='utf-8')); assert set(data['services']) >= {'portal','scoin-web','sentinel','fraudshield','meridian'}; print('Compose YAML parsed successfully')"
