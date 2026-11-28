@@ -1,0 +1,113 @@
+name: Release artifact
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fraudshield-release-main
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Build and publish immutable image
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check out the exact main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Log release identity
+        run: |
+          printf 'release_sha=%s\n' "$RELEASE_SHA" | tee release.json
+          printf 'ref=refs/heads/main\n' | tee -a release.json
+          printf 'timestamp=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a release.json
+
+      - name: Build and save immutable SHA-tagged image
+        run: |
+          set -euo pipefail
+          image="fraudshield-ai:$RELEASE_SHA"
+          docker build \
+            --build-arg BUILD_SHA="$RELEASE_SHA" \
+            --label org.opencontainers.image.revision="$RELEASE_SHA" \
+            --tag "$image" \
+            .
+          docker save "$image" | gzip > "fraudshield-image-$RELEASE_SHA.tar.gz"
+          printf 'image_archive=fraudshield-image-%s.tar.gz\n' "$RELEASE_SHA" | tee -a release.json
+
+      - name: Upload immutable release artifact and audit record
+        uses: actions/upload-artifact@v4
+        with:
+          name: fraudshield-release-${{ github.event.workflow_run.head_sha }}
+          path: |
+            release.json
+            fraudshield-image-${{ github.event.workflow_run.head_sha }}.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
+  deploy-to-existing-host:
+    name: Deploy to configured existing host
+    needs: publish
+    if: vars.FRAUDSHIELD_DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Download the immutable release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fraudshield-release-${{ github.event.workflow_run.head_sha }}
+
+      - name: Require the existing host contract
+        env:
+          DEPLOY_HOST: ${{ secrets.FRAUDSHIELD_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.FRAUDSHIELD_DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.FRAUDSHIELD_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.FRAUDSHIELD_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required production deployment secret: $name" >&2
+              exit 1
+            fi
+          done
+          echo "Existing host contract is configured for an atomic deployment."
+
+      - name: Deploy immutable image through the existing host contract
+        env:
+          DEPLOY_HOST: ${{ secrets.FRAUDSHIELD_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.FRAUDSHIELD_DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.FRAUDSHIELD_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.FRAUDSHIELD_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_SSH_KEY" > /tmp/fraudshield-deploy-key
+          chmod 600 /tmp/fraudshield-deploy-key
+          scp -i /tmp/fraudshield-deploy-key \
+            "fraudshield-image-$RELEASE_SHA.tar.gz" \
+            "$DEPLOY_USER@$DEPLOY_HOST:/tmp/fraudshield-image-$RELEASE_SHA.tar.gz"
+          ssh -i /tmp/fraudshield-deploy-key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "IMAGE_ARCHIVE='/tmp/fraudshield-image-$RELEASE_SHA.tar.gz' RELEASE_SHA='$RELEASE_SHA' /opt/fraudshield/deploy-blue-green.sh"
+
+      - name: Verify the live release SHA
+        env:
+          LIVE_URL: ${{ secrets.FRAUDSHIELD_LIVE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$LIVE_URL"
+          curl --fail --silent --show-error "$LIVE_URL/api/health" \
+            | python -c 'import json,sys; assert json.load(sys.stdin)["release_sha"] == "${{ github.event.workflow_run.head_sha }}"'

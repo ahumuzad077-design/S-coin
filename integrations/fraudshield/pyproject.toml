@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraudshield-bank-adapter-sdk"
+version = "0.1.0"
+description = "Reference Python client for the FraudShield signed Bank Integration Gateway"
+readme = "docs/bank-adapter-sdk-sandbox.md"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27,<1.0",
+]
+
+[project.scripts]
+fraudshield-gateway-sandbox = "fraudshield_sdk.sandbox:entrypoint"
+fraudshield-gateway-benchmark = "fraudshield_sdk.benchmark:entrypoint"
+
+[tool.setuptools.packages.find]
+include = ["fraudshield_sdk*"]
+
+[tool.setuptools.package-data]
+fraudshield_sdk = ["py.typed"]

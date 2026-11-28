@@ -1,0 +1,39 @@
+name: Python tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "hardening/**"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -e .
+      - name: Compile application and tests
+        run: python -m compileall -q app tests fraudshield_sdk examples scripts
+      - name: Check evaluation console JavaScript syntax
+        run: node --check web/evaluation.js
+      - name: Check Bank Developer Portal JavaScript syntax
+        run: node --check web/bank-portal.js
+      - name: Run test suite
+        run: python -m pytest -q

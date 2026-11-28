@@ -283,3 +283,22 @@ S Coin now includes the MERIDIAN issuer-operations foundation and the Sentinel A
 See [the securities and AI trading integration guide](./docs/stock-markets-and-meridian-integration.md) and the [S Coin product blueprint](./docs/S-COIN-PRODUCT-BLUEPRINT.md) for architecture, operating boundaries and production gates.
 
 The MERIDIAN and Sentinel services remain separate from the Cosmos chain and from the crypto wallet's custody boundary. Securities order routing, matching, settlement, live broker access and public exchange trading remain disabled until the necessary regulatory authorisation, counterparties, security controls and operational readiness are verified.
+
+
+## Unified ecosystem deployment
+
+The S Coin monorepo now includes the FraudShield source tree under
+\`integrations/fraudshield/\`, alongside the existing Sentinel integration
+(\`integrations/sentinel/\`) and MERIDIAN issuer/exchange operations
+(\`issuer/\` and \`exchange/\`). The Expo client remains in \`client/\`.
+
+A coordinated deployment definition is provided at the repository root in
+\`compose.yaml\`. It starts the ecosystem portal, S Coin web client, Sentinel
+and FraudShield as separate services. MERIDIAN is an opt-in Compose profile
+because it requires a real legal operator, trusted OIDC identity provider,
+TLS-verified PostgreSQL, mounted TLS certificate/key and least-privilege
+database roles before it can run.
+
+See [the platform deployment guide](./platform/README.md). The portal provides
+links and health summaries; it does not combine account credentials, custody
+funds, turn on live trading, launch a public chain or grant regulatory approval.

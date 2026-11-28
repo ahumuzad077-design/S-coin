@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080d18">
+<title>S Coin | Financial Technology Ecosystem</title>
+<style>
+:root{color-scheme:dark;--line:#24334b;--muted:#9eacc2;--text:#f4f7fb;--accent:#63e6be}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14233b 0,#080d18 52%);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1120px;margin:auto;padding:36px 22px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:54px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.04em}.mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#63e6be,#4c8dff);display:grid;place-items:center;color:#06131b;font-weight:900;font-size:20px}
+.eyebrow{color:var(--accent);text-transform:uppercase;font-size:11px;font-weight:800;letter-spacing:.18em}.hero h1{font-size:clamp(36px,6vw,64px);line-height:1.02;letter-spacing:-.055em;margin:12px 0 18px;max-width:800px}.hero p{max-width:680px;color:var(--muted);font-size:17px}
+.meta{border:1px solid var(--line);border-radius:999px;padding:8px 13px;color:var(--muted);font-size:12px}.section{margin:44px 0 16px}.section h2{font-size:21px;margin:0}.section p{color:var(--muted);margin:4px 0 0;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.card{background:linear-gradient(155deg,rgba(20,32,52,.96),rgba(12,20,34,.96));border:1px solid var(--line);border-radius:18px;padding:23px;min-height:210px;display:flex;flex-direction:column;gap:12px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.tag{font-size:11px;color:#c0cce0;border:1px solid #31445f;padding:4px 9px;border-radius:999px}.status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#7a879a}.online .dot{background:#63e6be;box-shadow:0 0 10px #63e6be88}.degraded .dot{background:#f3c969}.unreachable .dot{background:#e87979}
+.card h3{font-size:22px;margin:0}.card p{margin:0;color:var(--muted);font-size:14px}.note{font-size:12px!important;color:#b0bfd2!important;margin-top:auto!important}.open{color:var(--accent);font-weight:700;text-decoration:none;margin-top:4px}.open.disabled{color:#75849a;pointer-events:none}
+.bottom{border-top:1px solid var(--line);margin-top:34px;padding-top:20px;color:var(--muted);font-size:12px}.notice{border:1px solid #34445d;border-radius:14px;padding:15px 17px;color:#b8c5d7;font-size:13px;margin-top:22px;background:#101a2b88}
+@media(max-width:680px){.top{align-items:flex-start;margin-bottom:40px;flex-direction:column}.grid{grid-template-columns:1fr}.wrap{padding-top:24px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="mark">S</div><div>S COIN <span style="color:#7388a7;font-weight:500">ECOSYSTEM</span></div></div><div class="meta">Connected product workspace</div></header>
+<section class="hero"><div class="eyebrow">One platform · Four specialist products</div><h1>Financial infrastructure, connected.</h1><p>S Coin brings digital assets, AI-assisted trading, securities administration and financial crime prevention into one coordinated technology ecosystem. Each service retains its own runtime, access controls and data boundary.</p></section>
+<section class="section"><h2>Product systems</h2><p id="last-refresh">Checking service availability…</p></section>
+<section class="grid" id="services"><article class="card"><h3>Loading ecosystem services…</h3><p>Service status will appear here.</p></article></section>
+<aside class="notice"><strong>Operational boundaries:</strong> S Coin is a development-stage chain scaffold; Sentinel defaults to paper trading; MERIDIAN is an issuer-operations foundation, not an authorised exchange; FraudShield has no live bank transaction feed by default. Do not treat a running demo as regulatory approval or production financial infrastructure.</aside>
+<footer class="bottom">S Coin · Shared platform shell with independently operated product services. <span id="year"></span></footer>
+</main>
+<script>
+document.getElementById("year").textContent=new Date().getFullYear();
+function addText(parent,tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value;parent.appendChild(el);return el;}
+async function refresh(){
+ const root=document.getElementById("services");
+ try{
+  const response=await fetch("/api/status",{cache:"no-store"});if(!response.ok)throw new Error("status unavailable");
+  const data=await response.json();root.replaceChildren();
+  const labels={online:"Online",degraded:"Degraded",unreachable:"Unreachable",not_configured:"Not configured"};
+  data.services.forEach(service=>{
+   const card=document.createElement("article");card.className="card";
+   const head=document.createElement("div");head.className="cardhead";card.appendChild(head);
+   addText(head,"span","tag",service.kind);
+   const status=document.createElement("span");status.className="status "+service.status;head.appendChild(status);
+   addText(status,"i","dot","");status.appendChild(document.createTextNode(labels[service.status]||service.status));
+   addText(card,"h3","",service.name);addText(card,"p","",service.description);addText(card,"p","note",service.note);
+   if(service.url){const link=addText(card,"a","open","Open "+service.name+" ↗");link.href=service.url;link.target="_blank";link.rel="noopener noreferrer";}
+   else addText(card,"span","open disabled","Product URL not configured");
+   root.appendChild(card);
+  });
+  document.getElementById("last-refresh").textContent="Availability checked "+new Date().toLocaleTimeString();
+ }catch(error){
+  root.replaceChildren();const card=document.createElement("article");card.className="card";addText(card,"h3","", "Service status unavailable");addText(card,"p","","The portal is running, but it could not retrieve the service health summary.");root.appendChild(card);
+  document.getElementById("last-refresh").textContent="Unable to refresh service status";
+ }
+}
+refresh();setInterval(refresh,30000);
+</script></body></html>

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fraud Shield | Bank Developer Portal</title>
+  <link rel="stylesheet" href="/assets/bank-portal.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">FS</span><div><strong>FRAUD SHIELD</strong><small>BANK DEVELOPER PORTAL</small></div></div>
+      <span class="environment">SANDBOX EVALUATION</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">WELCOME</p>
+      <h1>Bank access.<br><span>Made simple.</span></h1>
+      <p class="lead">Three simple steps: connect your bank, make its key, and give the key to your bank's technical team.</p>
+    </section>
+
+    <section class="panel application-panel">
+      <div class="section-head"><div><p class="eyebrow">START HERE</p><h2>Apply your institution for sandbox access</h2></div><span class="status">STEP 1 OF 4</span></div>
+      <p class="muted">A bank administrator submits these details first. Fraud Shield operations reviews this application. Submission is review-only and never issues a key. Provide institution integration details only; never submit secrets, private keys, PAN, PIN, OTP, real customer data, or payment data.</p>
+      <form id="publicBankApplicationForm" class="admin-form">
+        <label>Bank display name<input id="publicBankDisplayName" required minlength="3" maxlength="120" placeholder="Example Commercial Bank"></label>
+        <label>Legal name<input id="publicBankLegalName" required minlength="3" maxlength="180" placeholder="Example Commercial Bank Limited"></label>
+        <label>Country ISO-3<input id="publicBankCountryCode" required value="UGA" maxlength="3" pattern="[A-Z]{3}" placeholder="UGA"></label>
+        <label>Licence reference<input id="publicBankLicenceReference" required minlength="3" maxlength="100" placeholder="UG-BANK-001"></label>
+        <label>Core banking vendor / platform<input id="publicBankCorePlatform" required minlength="2" maxlength="120" placeholder="Vendor and product name"></label>
+        <label>Core banking version<input id="publicBankCoreVersion" required maxlength="80" placeholder="Version supplied by your bank"></label>
+        <label>Connection method<select id="publicConnectionType" required><option value="" selected disabled>Select your connection method</option><option value="rest_api">REST API</option><option value="soap">SOAP</option><option value="message_queue">Message queue</option><option value="secure_file">Secure file exchange</option><option value="private_link">Private link</option></select></label>
+        <label>ISO 8583 version<input id="publicIsoVersion" required maxlength="80" placeholder="Specify your bank's version"></label>
+        <label>Bank's ISO 8583 profile<input id="publicIsoProfile" required maxlength="160" placeholder="Specify your institution profile"></label>
+        <div id="turnstileWidget" class="turnstile-box" aria-label="Spam protection"></div>
+        <button id="publicApplicationSubmit" type="submit" disabled>Submit bank application</button>
+      </form>
+      <div id="publicApplicationResult" class="application-result hidden" role="status"></div>
+      <p id="publicApplicationMessage" class="message" role="status">Application submission configuration is unavailable. Please try again later.</p>
+    </section>
+
+    <section class="panel auth-panel">
+      <div><p class="eyebrow">STEP 1</p><h2>Enter your bank access key</h2><p class="muted">Fraud Shield staff must give your bank this first key. Paste it below, then press the big button.</p></div>
+      <div class="auth-row"><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your bank access key here" aria-label="Bank access key"><button id="connectBtn">Connect my bank</button></div>
+      <p class="help-note">Don't have a bank access key yet? Ask your Fraud Shield contact to issue one. This page cannot create the first key by itself.</p>
+      <p id="authMessage" class="message" role="status"></p>
+    </section>
+
+    <section id="platformWorkspace" class="workspace hidden">
+      <div class="section-head"><div><p class="eyebrow">FRAUD SHIELD OPERATIONS</p><h2>Bank onboarding control room</h2></div><span class="status">Platform administrator</span></div>
+      <section class="panel">
+        <p class="eyebrow">NEW INSTITUTION</p><h2>Create a bank application</h2>
+        <p class="muted">Create an isolated tenant profile. A bank receives no sandbox credential until the application has passed internal review.</p>
+        <form id="bankApplicationForm" class="admin-form">
+          <label>Bank display name<input id="bankDisplayName" required minlength="3" maxlength="120" placeholder="Example Commercial Bank"></label>
+          <label>Legal name<input id="bankLegalName" required minlength="3" maxlength="180" placeholder="Example Commercial Bank Limited"></label>
+          <label>Country ISO-3<input id="bankCountryCode" required value="UGA" maxlength="3" pattern="[A-Z]{3}"></label>
+          <label>Licence reference<input id="bankLicenceReference" required minlength="3" maxlength="100" placeholder="Bank licence reference"></label>
+          <label>Core banking platform<input id="bankCorePlatform" required minlength="2" maxlength="120" placeholder="Temenos Transact"></label>
+          <button type="submit">Create bank application</button>
+        </form>
+        <p id="applicationMessage" class="message" role="status"></p>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">ONBOARDING PIPELINE</p><h2>Institution applications</h2></div><button id="refreshBanksBtn" class="secondary">Refresh</button></div>
+        <div id="bankApplications" class="credential-list"><p class="muted">Loading institutions…</p></div>
+        <div id="platformIssuedKey" class="issued-key hidden"><small>INITIAL BANK ADMIN KEY — SHOWN ONCE</small><code id="platformIssuedKeyValue"></code><button id="copyPlatformKeyBtn" type="button" class="secondary">Copy key</button></div>
+        <div id="platformProductionKey" class="issued-key hidden"><small>PRODUCTION API KEY — SHOWN ONCE</small><code id="platformProductionKeyValue"></code><p class="muted">This value exists only in page memory. Copy it to your approved secrets manager; it cannot be retrieved again.</p></div>
+        <p id="platformMessage" class="message" role="status"></p>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">GATEWAY GOVERNANCE</p><h2>Bank connector requests</h2></div><button id="refreshConnectorRequestsBtn" type="button" class="secondary">Refresh requests</button></div>
+        <p class="muted">Review bank-requested connector metadata. Approval does not create a connector; a separate platform-operator action provisions it and displays the HMAC secret once.</p>
+        <div id="platformConnectorRequests" class="credential-list"><p class="muted">Connector requests will load after platform authentication.</p></div>
+        <p id="platformConnectorMessage" class="message" role="status"></p>
+        <div id="platformConnectorSecret" class="issued-key hidden">
+          <small>ONE-TIME CONNECTOR SECRET — COPY AND STORE SECURELY</small>
+          <p class="muted">This value is not stored in Fraud Shield's database and cannot be retrieved again. Add it to the exact runtime secret variable below, then deliver it to the bank's adapter operator through the institution-approved secret channel.</p>
+          <strong>Runtime secret variable</strong>
+          <code id="platformConnectorSecretVariable"></code>
+          <strong>HMAC-SHA256 secret</strong>
+          <code id="platformConnectorSecretValue"></code>
+          <div class="actions">
+            <button id="copyPlatformConnectorSecretBtn" type="button" class="secondary">Copy HMAC secret</button>
+            <button id="hidePlatformConnectorSecretBtn" type="button" class="secondary">Hide secret</button>
+          </div>
+          <p id="platformConnectorSecretMessage" class="message" role="status"></p>
+          <p class="muted">After adding the runtime secret, refresh connector inventory. The bank should then provide an authorized, redacted sandbox message to confirm end-to-end connectivity.</p>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">CONNECTOR LIFECYCLE</p><h2>Expiry and renewal</h2></div><button id="refreshPlatformGatewayConnectorsBtn" type="button" class="secondary">Refresh connectors</button></div>
+        <p class="muted">Review connector validity and last-seen activity. Renewals extend the connector lease only; they do not rotate or reveal the HMAC secret. Revoked connectors cannot be renewed.</p>
+        <div id="platformGatewayConnectors" class="credential-list"><p class="muted">Connector expiry information will load after platform authentication.</p></div>
+        <div id="platformConnectorRotationSecret" class="issued-key hidden" aria-live="polite">
+          <small>ONE-TIME HMAC ROTATION CANDIDATE — SHOWN ONCE</small>
+          <p class="muted">Keep the active key in place. Add this candidate to the exact _NEXT runtime variable, transfer it to the bank's authorised adapter operator through the approved secure channel, and test an authorized bank-provided, redacted sandbox message before promotion. The raw key is never saved in the application database or browser storage.</p>
+          <strong>Temporary runtime secret variable</strong>
+          <code id="platformConnectorRotationVariable"></code>
+          <strong>Replacement HMAC-SHA256 secret</strong>
+          <code id="platformConnectorRotationValue"></code>
+          <div class="actions">
+            <button id="copyPlatformConnectorRotationSecretBtn" type="button" class="secondary">Copy replacement secret</button>
+            <button id="hidePlatformConnectorRotationSecretBtn" type="button" class="secondary">Hide secret</button>
+          </div>
+          <p id="platformConnectorRotationMessage" class="message" role="status"></p>
+          <p class="muted">After bank-side validation, set both the primary and _NEXT runtime variables to the candidate, reload the gateway, and use “Finalise key rotation” in the connector inventory. Remove _NEXT only after finalisation succeeds.</p>
+        </div>
+        <p id="platformGatewayLifecycleMessage" class="message" role="status"></p>
+      </section>
+      <p class="disclaimer">Platform operations credentials are privileged. Use individual named operators, protect the key in an approved secrets manager, and follow dual-control review before approving a bank for any production discussion.</p>
+    </section>
+
+    <section id="workspace" class="workspace hidden">
+      <div class="section-head"><div><p class="eyebrow">YOUR BANK</p><h2 id="bankName">Bank workspace</h2></div><span id="bankStatus" class="status">Not connected</span></div>
+      <section class="simple-guide" aria-label="What to do next">
+        <h2>You're in! Here's what to do.</h2>
+        <div class="simple-guide-steps">
+          <div><strong>1</strong><span><b>Check your setup</b><small>Choose your bank system.</small></span></div>
+          <div><strong>2</strong><span><b>Make your key</b><small>Press the button below.</small></span></div>
+          <div><strong>3</strong><span><b>Give it to your IT team</b><small>Copy it and keep it secret.</small></span></div>
+        </div>
+      </section>
+      <div class="cards">
+        <article class="metric"><small>TENANT ID</small><strong id="tenantId">—</strong></article>
+        <article class="metric"><small>INTEGRATION ID</small><strong id="integrationId">Not assigned</strong></article>
+        <article class="metric"><small>ONBOARDING STAGE</small><strong id="onboardingStatus">—</strong></article>
+        <article class="metric"><small>INGESTION ENDPOINT</small><strong>/api/v1/events</strong></article>
+      </div>
+
+      <div class="columns">
+        <section class="panel">
+          <p class="eyebrow">OPTIONAL SETUP</p><h2>Choose your bank system</h2>
+          <p class="muted">Tell us which system your bank uses. Your technical team can help with this.</p>
+          <form id="integrationForm">
+            <label>Core banking vendor / platform<input id="corePlatform" required maxlength="120" placeholder="Vendor and product name"></label>
+            <label>Core banking version<input id="coreVersion" required maxlength="80" placeholder="Bank-specified version"></label>
+            <label>Connection pattern<select id="connectionType" required><option value="" selected disabled>Select your connection method</option><option value="rest_api">REST API</option><option value="soap">SOAP services</option><option value="message_queue">Enterprise message queue</option><option value="secure_file">Secure file exchange</option><option value="private_link">Private network link</option></select></label>
+            <label>Source environment<select id="sourceEnvironment" disabled><option value="sandbox">Sandbox</option></select></label>
+            <label>ISO 8583 version<input id="isoVersion" required maxlength="80" placeholder="Bank-specified version"></label>
+            <label>Bank ISO 8583 profile<input id="isoProfile" required maxlength="160" placeholder="Bank-defined profile; no assumed mapping"></label>
+            <button type="submit">Save configuration</button>
+          </form>
+          <p id="integrationMessage" class="message" role="status"></p>
+          <div class="upload-box"><h3>Integration documentation and redacted samples</h3>
+            <p class="muted">Authenticated sandbox administrators may upload PDF, TXT, JSON, or XML files (up to 5 files and 5 MiB each). Upload authorized documentation or bank-provided, redacted sandbox messages only. Never upload secrets, private keys, PAN/PIN/OTP, real customer data, or payment data.</p>
+            <label>Documentation<input id="documentationFiles" type="file" multiple accept=".pdf,.txt,.json,.xml,application/pdf,text/plain,application/json,application/xml,text/xml"></label>
+            <button id="uploadDocumentationBtn" class="secondary" type="button">Upload documentation</button>
+            <label>Redacted sandbox sample<input id="sampleFiles" type="file" multiple accept=".pdf,.txt,.json,.xml,application/pdf,text/plain,application/json,application/xml,text/xml"></label>
+            <button id="uploadSampleBtn" class="secondary" type="button">Upload redacted sample</button>
+            <p id="documentUploadMessage" class="message" role="status"></p>
+          </div>
+          <div class="endpoint"><small>EVENT INGESTION</small><code>POST /api/v1/events</code><small>Bearer authentication · JSON · idempotent event IDs</small></div>
+        </section>
+
+        <section id="adapterCredentialPanel" class="panel hidden">
+          <p class="eyebrow">STEP 2</p><h2>Make your bank's API key</h2>
+          <p class="muted">This is the key your bank's approved technical system uses to send test events to Fraud Shield. Keep it private.</p>
+          <form id="adapterCredentialForm">
+            <label>System name (leave as it is)<input id="adapterSourceSystem" required minlength="2" maxlength="80" pattern="[a-z][a-z0-9._:-]{1,79}" value="corebanking.adapter1" autocomplete="off"></label>
+            <label>Give this key a name<input id="adapterCredentialLabel" required minlength="3" maxlength="120" value="Primary core banking adapter"></label>
+            <label>How long should the key work?<select id="adapterCredentialValidity"><option value="90" selected>90 days</option><option value="180">180 days</option><option value="365">365 days</option></select></label>
+            <button type="submit">Make my API key</button>
+          </form>
+          <div id="issuedKey" class="issued-key hidden">
+            <small>YOUR NEW KEY — COPY IT NOW. IT WILL ONLY SHOW ONCE.</small>
+            <code id="issuedKeyValue"></code>
+            <div class="actions">
+              <button id="copyKeyBtn" type="button" class="secondary">Copy key</button>
+              <button id="hideKeyBtn" type="button" class="secondary">Hide key</button>
+            </div>
+            <p class="muted">Endpoint: <code>POST /api/v1/events</code> · Permissions: <code>event:ingest</code> + <code>event:analyse</code>. The key is bound to the source ID above and is shown once only.</p>
+          </div>
+          <details id="adapterQuickstart" class="quickstart"><summary>Help for your bank's IT team</summary>
+            <div class="section-head"><div><p class="eyebrow">BANK ADAPTER QUICKSTART</p><h3>Connect your core banking adapter</h3></div><span class="status">SANDBOX</span></div>
+            <p class="muted">Your core banking system stays in your bank's control. Your bank's approved adapter or integration service reads the authorised transaction events, maps them to the Fraud Shield event format, and sends them over HTTPS. Do not put this key in a browser, mobile app, or core banking front-end.</p>
+            <div class="endpoint"><small>INGESTION URL</small><code id="adapterEndpoint">/api/v1/events</code><button id="copyEndpointBtn" type="button" class="secondary">Copy endpoint</button></div>
+            <div class="endpoint"><small>AUTHENTICATION HEADER</small><code>Authorization: Bearer YOUR_FS_ADAPTER_KEY</code><button id="copyAuthHeaderBtn" type="button" class="secondary">Copy header template</button></div>
+            <div class="endpoint"><small>REQUIRED EVENT FIELDS</small><code>event_id · event_type · occurred_at · subject_ref · attributes</code></div>
+            <div class="actions">
+              <button id="startApprovalBtn" type="button" class="secondary">Request bank approval</button>
+              <button id="copyAdapterExampleBtn" type="button" class="secondary">Copy cURL example</button>
+              <button id="copyAdapterPythonBtn" type="button" class="secondary">Copy Python example</button>
+            </div>
+            <p class="muted">The adapter must use a unique event ID for retries, send UTC event time, use an opaque/pseudonymous subject reference, and map only the approved banking event types. The server derives the source identity from the credential, not from a client-supplied source field.</p>
+            <ol class="quickstart-steps">
+              <li>Generate and copy the key once; store it in your bank-controlled secrets manager.</li>
+              <li>Have your core banking team or vendor build an approved adapter using the examples below.</li>
+              <li>Use an authorized bank-provided, redacted sandbox message and verify the accepted response with your bank team. Do not create demo records or send real customer/payment data.</li>
+              <li>After integration and security review, request a separately approved production onboarding. Sandbox keys cannot be promoted to production.</li>
+            </ol>
+            <pre id="adapterCurlExample" class="code-example">Generate a key to populate this example.</pre>
+            <pre id="adapterPythonExample" class="code-example">Generate a key to populate this example.</pre>
+          </details>
+          <p id="credentialMessage" class="message" role="status"></p>
+        </section>
+      </div>
+
+      <section id="approvalPanel" class="panel approval-panel">
+        <div class="approval-heading"><div><p class="eyebrow">BANK AUTHORIZATION</p><h2>Request access for your approved adapter</h2></div><span class="status">STEP 3 OF 4</span></div>
+        <div class="approval-steps" aria-label="Bank integration approval steps">
+          <div class="approval-step complete"><strong>1</strong><span>Configure</span></div>
+          <div class="approval-step complete"><strong>2</strong><span>Generate key</span></div>
+          <div class="approval-step active"><strong>3</strong><span>Request rights</span></div>
+          <div class="approval-step"><strong>4</strong><span>Test sandbox</span></div>
+        </div>
+        <p class="muted">This is an approval request, not an automatic bank connection. No production access is created by this action. Your bank administrator selects the minimum event permissions, Fraud Shield operations reviews the request, and the bank's authorised adapter operator performs the sandbox test.</p>
+        <div class="permission-grid">
+          <div><strong>Requested rights</strong><span><code>event:ingest</code> · submit approved event records</span></div>
+          <div><strong>Assessment access</strong><span><code>event:analyse</code> · receive tenant-scoped findings</span></div>
+          <div><strong>Bank boundary</strong><span>No passwords, PINs, account credentials, or payment actions are requested.</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <p class="eyebrow">OPTIONAL ADVANCED INTEGRATION</p><h2>Request a signed gateway connector</h2>
+        <p class="muted">The bank adapter API key above is the simpler REST setup. Use this separate request when your technology team requires the advanced HMAC-signed gateway, connector-level controls and platform-reviewed provisioning.</p>
+        <form id="connectorRequestForm" class="admin-form">
+          <label>Connector ID<input id="connectorId" required minlength="3" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]" placeholder="bank-core-primary"></label>
+          <label>Connector label<input id="connectorLabel" required minlength="2" maxlength="100" placeholder="Primary core banking adapter"></label>
+          <label>Source-system identifier<input id="connectorSourceSystem" required minlength="2" maxlength="80" pattern="[a-z][a-z0-9._:-]{1,79}" placeholder="corebanking.adapter1"></label>
+          <label>Allowed bank event types<select id="connectorEventTypes" multiple size="2" required>
+            <option value="banking.transaction" selected>Banking transaction</option>
+            <option value="banking.account_activity" selected>Bank account activity</option>
+          </select></label>
+          <label class="consent-field"><input id="connectorApprovalAcknowledgement" type="checkbox" required> I confirm that this request is for an authorised sandbox adapter and that production customer data will not be sent.</label>
+          <button type="submit">Submit approval request</button>
+        </form>
+        <p id="connectorRequestMessage" class="message" role="status"></p>
+        <div id="bankConnectorRequests" class="credential-list"><p class="muted">Connect to view connector requests.</p></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">GATEWAY READINESS</p><h2>Registered bank connectors</h2></div><button id="refreshGatewayConnectorsBtn" type="button" class="secondary">Refresh status</button></div>
+        <p class="muted">See which connectors are registered and whether Fraud Shield has the matching HMAC secret loaded. Preflight checks configuration only; an authorized bank-provided, redacted sandbox message is required to verify end-to-end connectivity. Use only an authorized bank-provided, redacted sandbox message; do not create demo records or claim live connectivity.</p>
+        <div id="bankGatewayConnectors" class="credential-list"><p class="muted">Connect to load gateway readiness.</p></div>
+        <div class="endpoint"><small>SIGNED BANK EVENT ENDPOINT</small><code>POST /api/v1/gateway/{connector_id}/events</code><small>HTTPS · HMAC-SHA256 · tenant-bound connector · fresh timestamp and nonce</small></div>
+        <p id="gatewayReadinessMessage" class="message" role="status"></p>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">ACCESS CONTROL</p><h2>Active credentials</h2></div><button id="refreshBtn" class="secondary">Refresh</button></div>
+        <div id="credentialsList" class="credential-list"><p class="muted">Connect to load credentials.</p></div>
+      </section>
+      <p class="disclaimer">Development sandbox only. No production banking connection, payment blocking, or production security approval is implied. Never enter account numbers, PINs, OTPs, customer names, or other direct identifiers in this portal.</p>
+    </section>
+    <footer>Fraud Shield · Tenant-isolated integration infrastructure</footer>
+  </main>
+  <script src="/assets/bank-portal.js"></script>
+</body>
+</html>

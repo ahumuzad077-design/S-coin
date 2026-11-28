@@ -1,0 +1,118 @@
+name: scoin-ecosystem
+
+services:
+  portal:
+    build:
+      context: ./platform/portal
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SCOIN_PUBLIC_URL: \${SCOIN_PUBLIC_URL:-}
+      SENTINEL_PUBLIC_URL: \${SENTINEL_PUBLIC_URL:-}
+      MERIDIAN_PUBLIC_URL: \${MERIDIAN_PUBLIC_URL:-}
+      FRAUDSHIELD_PUBLIC_URL: \${FRAUDSHIELD_PUBLIC_URL:-}
+      SCOIN_HEALTH_URL: http://scoin-web/healthz
+      SENTINEL_HEALTH_URL: http://sentinel:5000/healthz
+      MERIDIAN_HEALTH_URL: \${MERIDIAN_HEALTH_URL:-https://meridian:8443/healthz}
+      FRAUDSHIELD_HEALTH_URL: http://fraudshield:3000/api/health
+    expose: ["8080"]
+    depends_on:
+      scoin-web:
+        condition: service_healthy
+      fraudshield:
+        condition: service_started
+      sentinel:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  scoin-web:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.web
+      args:
+        EXPO_PUBLIC_SCOIN_REST_URL: \${SCOIN_REST_URL:-}
+    restart: unless-stopped
+    expose: ["80"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  sentinel:
+    build:
+      context: .
+      dockerfile: integrations/sentinel/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "5000"
+      SENTINEL_API_TOKEN: \${SENTINEL_API_TOKEN:?Set SENTINEL_API_TOKEN in Hangar variables}
+      SENTINEL_COOKIE_SECURE: "true"
+      SENTINEL_LIVE_TRADING_ENABLED: "false"
+      ALPACA_PAPER_TRADE: "true"
+      ALLOW_LIVE_TRADING: "false"
+      AUTO_START: "false"
+      JOURNAL_PATH: /var/lib/sentinel/trades.db
+      ALPACA_API_KEY: \${ALPACA_API_KEY:-}
+      ALPACA_SECRET_KEY: \${ALPACA_SECRET_KEY:-}
+      OPENAI_API_KEY: \${OPENAI_API_KEY:-}
+      GROQ_API_KEY: \${GROQ_API_KEY:-}
+      NVIDIA_API_KEY: \${NVIDIA_API_KEY:-}
+    volumes:
+      - sentinel-data:/var/lib/sentinel
+    expose: ["5000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  fraudshield:
+    build:
+      context: ./integrations/fraudshield
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      FRAUDSHIELD_PUBLIC_MODE: "1"
+      FRAUDSHIELD_ENV: production
+      FRAUDSTOP_DB: /data/fraudstop.db
+    volumes:
+      - fraudshield-data:/data
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  meridian:
+    profiles: ["meridian"]
+    build:
+      context: .
+      dockerfile: exchange/Dockerfile
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      DATABASE_URL: \${MERIDIAN_DATABASE_URL:-}
+      OIDC_ISSUER_URL: \${MERIDIAN_OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: \${MERIDIAN_OIDC_CLIENT_ID:-}
+      EXCHANGE_LEGAL_NAME: \${MERIDIAN_LEGAL_OPERATOR_NAME:-}
+      EXCHANGE_TLS_CERT_FILE: /run/secrets/meridian-fullchain.pem
+      EXCHANGE_TLS_KEY_FILE: /run/secrets/meridian-private-key.pem
+      EXCHANGE_LISTEN_ADDR: ":8443"
+    expose: ["8443"]
+    # Mount TLS files and configure PostgreSQL/OIDC variables before enabling
+    # this optional profile.
+
+volumes:
+  sentinel-data:
+  fraudshield-data:

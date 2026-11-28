@@ -1,0 +1,234 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: fraudshield-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -e .
+      - name: Smoke-test documented bank adapter and gateway scripts
+        run: |
+          python -m fraudshield_sdk.sandbox --dry-run
+          fraudshield-gateway-benchmark --dry-run
+          python scripts/provision_tenant.py --help >/dev/null
+          python scripts/provision_platform_admin.py --help >/dev/null
+          python scripts/provision_gateway_connector.py --help >/dev/null
+          python scripts/prepare_gateway_secret_rotation.py --help >/dev/null
+          python scripts/finalize_gateway_secret_rotation.py --help >/dev/null
+          python examples/bank_adapter_api_key.py --help >/dev/null
+      - name: Compile Python files
+        run: python -m compileall -q app tests fraudshield_sdk examples scripts
+      - name: Run test suite
+        run: python -m pytest -q
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build container image
+        run: docker build --build-arg BUILD_SHA=${{ github.sha }} --label org.opencontainers.image.revision=${{ github.sha }} --tag fraudshield-ai:${{ github.sha }} .
+      - name: Verify database survives container replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          volume="fraudshield-storage-ci"
+          first="fraudshield-storage-first"
+          second="fraudshield-storage-second"
+          docker volume create "$volume" >/dev/null
+          cleanup() {
+            docker rm -f "$first" "$second" >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --name "$first" \
+            --publish 127.0.0.1:3000:3000 \
+            --volume "$volume:/data" fraudshield-ai:${{ github.sha }}
+
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health | python -c 'import json,sys; assert json.load(sys.stdin)["release_sha"] == "${{ github.sha }}"'; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs "$first"
+            exit 1
+          fi
+
+          docker exec "$first" python -c 'import sqlite3; db=sqlite3.connect("/data/fraudstop.db"); db.execute("CREATE TABLE IF NOT EXISTS ci_volume_probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)"); db.execute("INSERT OR REPLACE INTO ci_volume_probe(id, value) VALUES(1, ?)", ("persisted",)); db.commit(); db.close()'
+          docker rm -f "$first" >/dev/null
+
+          docker run --detach --name "$second" \
+            --volume "$volume:/data" fraudshield-ai:${{ github.sha }}
+          persisted=0
+          for attempt in $(seq 1 30); do
+            if docker exec "$second" python -c 'import sqlite3; db=sqlite3.connect("/data/fraudstop.db"); row=db.execute("SELECT value FROM ci_volume_probe WHERE id=1").fetchone(); assert row == ("persisted",)' >/dev/null 2>&1; then
+              persisted=1
+              break
+            fi
+            sleep 2
+          done
+          test "$persisted" -eq 1
+
+
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fraudshield_test
+          POSTGRES_USER: fraudshield
+          POSTGRES_PASSWORD: fraudshield
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fraudshield -d fraudshield_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FRAUDSHIELD_TEST_POSTGRES_URL: postgresql://fraudshield:fraudshield@localhost:5432/fraudshield_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Test PostgreSQL tenant schema migration
+        run: python -m pytest -q tests/test_postgres_migrations.py
+
+  gateway-synthetic-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -e .
+      - name: Provision isolated synthetic tenant and connector
+        shell: bash
+        run: |
+          set -euo pipefail
+          export FRAUDSTOP_DB="$RUNNER_TEMP/fraudshield-benchmark.db"
+          python scripts/provision_tenant.py \
+            --tenant-id ci-demo-bank \
+            --display-name "CI Synthetic Bank" \
+            --actor-id ci-platform-operator \
+            --role tenant_admin >/dev/null
+          connector_output="$(python scripts/provision_gateway_connector.py \
+            --tenant-id ci-demo-bank \
+            --connector-id ci-demo-bank-core \
+            --source-system corebanking.adapter1 \
+            --actor-id ci-platform-operator)"
+          secret="$(printf '%s\n' "$connector_output" | awk '/ONE-TIME SECRET/{getline; print; exit}')"
+          test -n "$secret"
+          echo "::add-mask::$secret"
+          python - <<'PY'
+          from datetime import datetime, timezone
+          from app.core.network_worker import ensure_network_outbox
+          from app.core.tenant_store import TenantDataStore
+          from app.onboarding_api import ensure_onboarding_schema
+
+          store = TenantDataStore()
+          ensure_onboarding_schema(store)
+          ensure_network_outbox(store)
+          now = datetime.now(timezone.utc).isoformat()
+          connection = store.connect()
+          try:
+              connection.execute(
+                  """
+                  INSERT INTO enterprise_bank_profiles(
+                      tenant_id, legal_name, country_code, licence_reference,
+                      core_banking_platform, onboarding_status, created_at, updated_at
+                  ) VALUES(?, ?, ?, ?, ?, 'sandbox', ?, ?)
+                  """,
+                  (
+                      "ci-demo-bank", "CI Synthetic Bank Limited", "UGA",
+                      "UG-CI-SYNTHETIC", "Synthetic Core Adapter", now, now,
+                  ),
+              )
+              connection.commit()
+          finally:
+              connection.close()
+          PY
+          {
+            echo "FRAUDSTOP_DB=$FRAUDSTOP_DB"
+            echo "FRAUDSHIELD_GATEWAY_SECRET_CI_DEMO_BANK_CORE=$secret"
+            echo "FRAUDSHIELD_GATEWAY_URL=http://127.0.0.1:8000"
+            echo "FRAUDSHIELD_GATEWAY_CONNECTOR_ID=ci-demo-bank-core"
+            echo "FRAUDSHIELD_GATEWAY_SECRET=$secret"
+          } >> "$GITHUB_ENV"
+      - name: Run local synthetic benchmark against the 186 ms server target
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+            >"$RUNNER_TEMP/fraudshield-benchmark-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/fraudshield-benchmark-server.log"
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if fraudshield-gateway-benchmark \
+              --requests 100 \
+              --batch-size 25 \
+              --concurrency 2 \
+              --requests-per-second 5 \
+              --target-ms 186 \
+              --confirm-synthetic-write \
+              --fail-if-p95-exceeds-target; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Synthetic benchmark attempt $attempt missed its client-side budget; retrying." >&2
+              sleep 3
+            fi
+          done
+          exit 1

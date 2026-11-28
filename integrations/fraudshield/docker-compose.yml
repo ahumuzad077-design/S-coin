@@ -1,0 +1,21 @@
+services:
+  fraudstop:
+    build:
+      context: .
+      args:
+        BUILD_SHA: ${FRAUDSHIELD_RELEASE_SHA:-local}
+    ports:
+      - "8000:3000"
+    environment:
+      FRAUDSTOP_DB: /data/fraudstop.db
+      FRAUDSHIELD_RELEASE_SHA: ${FRAUDSHIELD_RELEASE_SHA:-local}
+    volumes:
+      - fraudstop-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  fraudstop-data:

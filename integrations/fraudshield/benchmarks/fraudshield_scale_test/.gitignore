@@ -1,0 +1,6 @@
+# Generated test data (create locally; do not commit large datasets)
+*.jsonl
+*.csv
+test-output/
+__pycache__/
+*.py[cod]

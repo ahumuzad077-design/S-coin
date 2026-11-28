@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b12">
+  <meta name="description" content="FraudShield Banking Shield evaluation console. Synthetic events only.">
+  <title>FraudShield | Banking Shield Evaluation</title>
+  <link rel="stylesheet" href="/assets/evaluation.css">
+  <script src="/assets/evaluation.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="FraudShield public intelligence home">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span><strong>FraudShield</strong><small>Banking Shield // evaluation</small></span>
+    </a>
+    <div class="top-actions">
+      <span class="environment-pill"><span class="pulse"></span> EVALUATION ENVIRONMENT</span>
+      <a class="back-link" href="/">Public intelligence <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> Uganda // Banking Shield</div>
+        <h1>Investigate the signal.<br><em>Understand the evidence.</em></h1>
+        <p>Run controlled synthetic banking scenarios, inspect explainable rule assessments and record analyst feedback. No bank feed is connected and no payment or account action is performed.</p>
+        <div class="hero-meta"><span class="meta-dot"></span> Rules-first · Versioned findings · Human review</div>
+      </div>
+      <form class="connect-card" id="connect-form">
+        <div class="connect-heading">
+          <span class="connect-icon" aria-hidden="true">⌁</span>
+          <div><strong>Connect evaluation tenant</strong><small>Your key stays in this page's memory only.</small></div>
+        </div>
+        <label for="api-key">Tenant evaluation API key</label>
+        <input id="api-key" name="api-key" type="password" autocomplete="off" placeholder="fs_eval_…" required>
+        <button class="primary-button" id="connect-button" type="submit">Connect securely <span aria-hidden="true">→</span></button>
+        <p class="connection-state" id="connection-state" role="status">Not connected. Create a local evaluation key before starting.</p>
+      </form>
+    </section>
+
+    <section class="boundary-note" aria-label="Evaluation limitations">
+      <span class="boundary-icon" aria-hidden="true">!</span>
+      <p><strong>Synthetic evaluation only.</strong> Do not enter account numbers, phone numbers, national IDs, customer records, PINs, OTPs or real bank transaction data. The score is an operational priority signal, not a probability of fraud.</p>
+    </section>
+
+    <section class="stat-grid" aria-label="Evaluation summary">
+      <article class="stat-card"><span class="stat-label">Tenant connection</span><strong id="tenant-status">Offline</strong><small id="tenant-name">Awaiting credential</small></article>
+      <article class="stat-card"><span class="stat-label">Banking assessments</span><strong id="assessment-count">—</strong><small>Saved for this tenant</small></article>
+      <article class="stat-card"><span class="stat-label">Open alerts</span><strong id="alert-count">—</strong><small>Findings requiring review</small></article>
+      <article class="stat-card"><span class="stat-label">Detector version</span><strong class="version-value">0.1.0</strong><small>Deterministic rules engine</small></article>
+    </section>
+
+    <section class="workbench">
+      <article class="panel simulator-panel">
+        <div class="panel-heading">
+          <div><div class="eyebrow">01 // Controlled test</div><h2>Run a synthetic scenario</h2><p>Choose a scenario and submit a fabricated event to your evaluation tenant.</p></div>
+          <span class="panel-index">SIMULATOR</span>
+        </div>
+        <label for="scenario-select">Scenario</label>
+        <select id="scenario-select" class="field-control">
+          <option value="benign">01 · Ordinary transfer</option>
+          <option value="new-beneficiary">02 · New beneficiary + high value</option>
+          <option value="velocity">03 · Unusual transfer velocity</option>
+          <option value="combined">04 · Multiple risk signals</option>
+          <option value="account-takeover">05 · Account takeover indicators</option>
+          <option value="beneficiary-fan-in">06 · Three accounts → one beneficiary</option>
+          <option value="shared-device-cluster">07 · Three accounts → one device</option>
+          <option value="rapid-pass-through">08 · Funds received then sent onward</option>
+        </select>
+        <div class="scenario-summary" id="scenario-summary">
+          <span class="scenario-dot benign"></span>
+          <div><strong>Ordinary transfer</strong><p>A low-value transfer with familiar beneficiary and normal activity context. Expected to produce an assessment without an alert.</p></div>
+        </div>
+        <div class="scenario-disclosure"><span aria-hidden="true">ⓘ</span> Generated locally in your browser with synthetic references. No real customer is represented.</div>
+        <button class="primary-button run-button" id="run-scenario" type="button" disabled>Connect a tenant to run <span aria-hidden="true">→</span></button>
+        <div class="run-result" id="run-result" aria-live="polite">Scenario results will appear here after submission.</div>
+      </article>
+
+      <article class="panel alerts-panel">
+        <div class="panel-heading">
+          <div><div class="eyebrow">02 // Investigation queue</div><h2>Tenant alert queue</h2><p>Alerts are visible only to the authenticated tenant.</p></div>
+          <button class="quiet-button" id="refresh-alerts" type="button" disabled>↻ Refresh</button>
+        </div>
+        <div class="queue-filters">
+          <span class="queue-caption">RECENT ALERTS</span>
+          <span class="queue-count" id="queue-count">—</span>
+        </div>
+        <div class="alert-list" id="alert-list" aria-live="polite">
+          <div class="empty-queue"><span class="empty-symbol">◇</span><strong>No tenant connected</strong><p>Connect a local evaluation key to retrieve tenant alerts.</p></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel network-panel">
+      <div class="panel-heading">
+        <div><div class="eyebrow">03 // Relationship intelligence</div><h2>Fraud Network Intelligence</h2><p>Tenant-only graph summary built from approved opaque references. Nodes are pseudonymous hashes, not customer identities.</p></div>
+        <button class="quiet-button" id="refresh-network" type="button" disabled>↻ Refresh graph</button>
+      </div>
+      <div class="network-stat-grid">
+        <article class="network-stat"><span>Graph nodes</span><strong id="network-node-count">—</strong></article>
+        <article class="network-stat"><span>Relationships</span><strong id="network-edge-count">—</strong></article>
+        <article class="network-stat"><span>Pattern findings</span><strong id="network-finding-count">—</strong></article>
+        <article class="network-stat"><span>Open network alerts</span><strong id="network-alert-count">—</strong></article>
+      </div>
+      <div class="network-section-label">PATTERN SIGNALS</div>
+      <div class="network-patterns" id="network-patterns">
+        <div class="network-empty">Connect a tenant and run a synthetic graph scenario to see patterns.</div>
+      </div>
+      <div class="network-section-label">RECENT PSEUDONYMOUS RELATIONSHIPS</div>
+      <div class="network-relationship-list" id="network-relationships">
+        <div class="network-empty">No relationship data loaded.</div>
+      </div>
+      <p class="network-footnote">Graph links are investigative leads only. A shared device, payment cluster or rapid transfer may be legitimate and requires human review.</p>
+    </section>
+
+    <section class="panel sharing-panel">
+      <div class="panel-heading">
+        <div><div class="eyebrow">04 // CONSORTIUM INTELLIGENCE</div><h2>Fraud Intelligence Sharing</h2><p>Share only approved, short-lived pattern indicators. Queries disclose a pattern code only after independent member corroboration.</p></div>
+        <button class="quiet-button" id="refresh-sharing" type="button" disabled>↻ Refresh sharing</button>
+      </div>
+      <div class="sharing-boundary">No raw transactions, source-alert details, member identities or customer profiles are disclosed. The configured HMAC key and common tokenisation protocol are required for matching.</div>
+      <div class="sharing-columns">
+        <div>
+          <div class="network-section-label">YOUR CONSORTIUM MEMBERSHIPS</div>
+          <div class="sharing-memberships" id="sharing-memberships"><div class="network-empty">Connect an approved consortium member.</div></div>
+          <div class="network-section-label">YOUR INDICATOR PROPOSALS</div>
+          <div class="sharing-indicators" id="sharing-indicators"><div class="network-empty">No indicator proposals loaded.</div></div>
+        </div>
+        <div class="sharing-actions">
+          <form id="share-indicator-form" class="sharing-form">
+            <strong>Propose an indicator</strong>
+            <p>Requires an active member agreement and a local case already under investigation or resolved. A different tenant administrator must approve it.</p>
+            <label for="share-consortium">Consortium</label>
+            <select id="share-consortium" class="field-control" required><option value="">No active membership</option></select>
+            <label for="share-entity-type">Entity type</label>
+            <select id="share-entity-type" class="field-control"><option value="beneficiary">Beneficiary</option><option value="account">Account</option><option value="device">Device</option><option value="wallet">Wallet</option><option value="merchant">Merchant</option><option value="agent">Agent</option></select>
+            <label for="share-pattern-code">Pattern from this case</label>
+            <select id="share-pattern-code" class="field-control" required><option value="">Select an alert first</option></select>
+            <label for="share-reference">Consortium token reference</label>
+            <p>Use the common consortium-issued opaque token already present in this case's local graph evidence. Never enter an account number, name, phone number or raw device ID.</p>
+            <input id="share-reference" class="field-control" minlength="16" maxlength="128" autocomplete="off" spellcheck="false" placeholder="High-entropy opaque token" required>
+            <label for="share-expiry">Expiry</label>
+            <select id="share-expiry" class="field-control"><option value="30">30 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="60">60 days</option><option value="90">90 days</option></select>
+            <button class="primary-button" id="share-submit" type="submit" disabled>Propose indicator</button>
+            <div class="sharing-action-result" id="share-result" role="status">Load an eligible investigator case to propose an indicator.</div>
+          </form>
+          <form id="query-intelligence-form" class="sharing-form">
+            <strong>Query corroborated intelligence</strong>
+            <p>Queries are case-linked and exclude your institution's own contributions. A match requires at least two other active member institutions by default.</p>
+            <label for="query-consortium">Consortium</label>
+            <select id="query-consortium" class="field-control" required><option value="">No active membership</option></select>
+            <label for="query-entity-type">Entity type</label>
+            <select id="query-entity-type" class="field-control"><option value="beneficiary">Beneficiary</option><option value="account">Account</option><option value="device">Device</option><option value="wallet">Wallet</option><option value="merchant">Merchant</option><option value="agent">Agent</option></select>
+            <label for="query-purpose">Permitted purpose</label>
+            <select id="query-purpose" class="field-control"><option value="fraud_investigation">Fraud investigation</option><option value="account_takeover">Account takeover</option><option value="payment_network_risk">Payment network risk</option></select>
+            <label for="query-reference">Consortium token reference</label>
+            <p>Use the common consortium-issued opaque token already present in this case's local graph evidence. Never enter raw customer identifiers.</p>
+            <input id="query-reference" class="field-control" minlength="16" maxlength="128" autocomplete="off" spellcheck="false" placeholder="High-entropy opaque token" required>
+            <button class="quiet-button" id="query-submit" type="submit" disabled>Query consortium</button>
+            <div class="sharing-action-result" id="query-result" role="status">Select an investigating case before querying.</div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel detail-panel" id="alert-detail-panel">
+      <div class="panel-heading">
+        <div><div class="eyebrow">03 // Explainable investigation</div><h2>Alert evidence and analyst review</h2><p>Select an alert to inspect its versioned detector findings and record a human-review label.</p></div>
+        <span class="panel-index">HUMAN-IN-THE-LOOP</span>
+      </div>
+      <div class="detail-empty" id="detail-empty">Select an alert from the queue. Fraud Shield will show the rules, reasons and review history available for that alert.</div>
+      <div class="detail-content" id="detail-content" hidden>
+        <div class="detail-summary" id="detail-summary"></div>
+        <div class="finding-list" id="finding-list"></div>
+        <section class="case-section" aria-label="Investigator evidence brief">
+          <div class="case-section-heading"><div><div class="network-section-label">04 // EVIDENCE-GROUNDED INVESTIGATOR</div><h3>Investigation case file</h3><p>Facts are assembled from records stored for this tenant. The summary is deterministic and does not make a fraud determination.</p></div><span class="panel-index" id="case-status-pill">CASE</span></div>
+          <div class="case-summary" id="case-summary"><div class="network-empty">Select an alert to build its evidence pack.</div></div>
+          <div class="case-columns">
+            <div>
+              <div class="network-section-label">EVIDENCE TIMELINE</div>
+              <div class="case-timeline" id="case-timeline"><div class="network-empty">No case loaded.</div></div>
+            </div>
+            <div>
+              <div class="network-section-label">RECOMMENDED INVESTIGATOR CHECKS</div>
+              <div class="case-checks" id="case-checks"><div class="network-empty">No checks loaded.</div></div>
+              <div class="network-section-label">CONNECTED GRAPH EVIDENCE</div>
+              <div class="case-graph" id="case-graph"><div class="network-empty">No related graph evidence.</div></div>
+            </div>
+          </div>
+          <div class="network-section-label">CASE STATUS HISTORY</div>
+          <div class="case-history" id="case-history"><div class="network-empty">No status history loaded.</div></div>
+          <div class="case-notes" id="case-notes-list"><div class="network-empty">No analyst notes have been added.</div></div>
+          <div class="case-note-form">
+            <label for="case-note-input">Add an investigation note</label>
+            <textarea id="case-note-input" class="field-control" rows="3" maxlength="2000" placeholder="Record what you checked, the source reviewed and the next action."></textarea>
+            <button class="quiet-button" id="add-case-note" type="button">Add case note</button>
+          </div>
+          <div class="case-status-form">
+            <div><label for="case-status-select">Move case to</label><select id="case-status-select" class="field-control"><option value="triaged">Triaged</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option></select></div>
+            <div><label for="case-status-reason">Reason / resolution note</label><input id="case-status-reason" class="field-control" maxlength="500" placeholder="Required when resolving or reopening a case"></div>
+            <button class="primary-button" id="update-case-status" type="button">Update case status</button>
+          </div>
+        </section>
+        <form class="review-form" id="review-form">
+          <div class="review-heading"><strong>Record analyst feedback</strong><span>Feedback is audited; it does not trigger any account or payment action.</span></div>
+          <div class="review-fields">
+            <div><label for="review-label">Review outcome</label><select id="review-label" class="field-control"><option value="inconclusive">Inconclusive</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="needs_more_information">Needs more information</option></select></div>
+            <div><label for="review-note">Review note</label><input id="review-note" class="field-control" maxlength="1000" placeholder="Add a concise explanation (optional)"></div>
+            <button class="primary-button review-button" type="submit">Save review <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>FraudShield · Banking Shield Evaluation</span>
+      <span>Development build · No bank integration · No automatic intervention</span>
+    </footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
